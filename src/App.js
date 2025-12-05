@@ -1,514 +1,418 @@
 import React, { useState, useEffect } from 'react';
-import { TrendingUp, TrendingDown, Activity, AlertCircle, Clock, RotateCw } from 'lucide-react';
+import { Settings, Calculator, TrendingUp, Activity, AlertCircle, Download } from 'lucide-react';
 
-const CandleQualityScoring = () => {
-  const [selectedType, setSelectedType] = useState(1);
+const ScoringSimulator = () => {
+  const [interval, setInterval] = useState(5);
+  const [priceStorageMinutes, setPriceStorageMinutes] = useState(2);
+  const [ixpStorageMinutes, setIxpStorageMinutes] = useState(3);
+  const [triggerPips, setTriggerPips] = useState(120);
+  const [minTradeScore, setMinTradeScore] = useState(4.0);
+  
+  const [enablePriceChange, setEnablePriceChange] = useState(true);
+  const [weightPriceChange, setWeightPriceChange] = useState(1.0);
+  const [enableIXP, setEnableIXP] = useState(true);
+  const [weightIXP, setWeightIXP] = useState(1.0);
+  const [enableCandleQuality, setEnableCandleQuality] = useState(true);
+  const [weightCandleQuality, setWeightCandleQuality] = useState(1.0);
+  const [minCandleQualityScore, setMinCandleQualityScore] = useState(3.5);
+  
+  const [ixpMinimum, setIxpMinimum] = useState(-25);
+  const [ixpMaximum, setIxpMaximum] = useState(25);
+  
+  const [priceBufferSize, setPriceBufferSize] = useState(0);
+  const [ixpBufferSize, setIxpBufferSize] = useState(0);
+  
+  const [startPrice, setStartPrice] = useState(1.20000);
+  const [endPrice, setEndPrice] = useState(1.20120);
+  
+  const [ixp15m, setIxp15m] = useState(65);
+  const [ixp1h, setIxp1h] = useState(15);
+  const [ixpBlocks, setIxpBlocks] = useState([]);
+  
   const [tradeDirection, setTradeDirection] = useState('buy');
-  const [timeframeApproach, setTimeframeApproach] = useState('M1');
-  const [currentTime, setCurrentTime] = useState('10:00:45');
+  const [block1Close, setBlock1Close] = useState(1.20000);
+  const [block2Close, setBlock2Close] = useState(1.20005);
+  const [block3Close, setBlock3Close] = useState(1.20010);
+  const [block4Close, setBlock4Close] = useState(1.20015);
+  
+  const [activeTab, setActiveTab] = useState('settings');
 
-  const candleTypes = [
-    {
-      type: 1,
-      name: "TYPE 1 - Perfect Alignment",
-      description: "Every value read is above / below the previous one.",
-      score: 5.0,
-      buyPattern: "Each 15s block closes higher than the previous",
-      sellPattern: "Each 15s block closes lower than the previous",
-      buyCandleData: [
-        { position: 1, open: 100, close: 105, high: 106, low: 99 },
-        { position: 2, open: 105, close: 110, high: 111, low: 104 },
-        { position: 3, open: 110, close: 115, high: 116, low: 109 },
-        { position: 4, open: 115, close: 120, high: 121, low: 114 }
-      ],
-      sellCandleData: [
-        { position: 1, open: 120, close: 115, high: 121, low: 114 },
-        { position: 2, open: 115, close: 110, high: 116, low: 109 },
-        { position: 3, open: 110, close: 105, high: 111, low: 104 },
-        { position: 4, open: 105, close: 100, high: 106, low: 99 }
-      ]
-    },
-    {
-      type: 2,
-      name: "TYPE 2 - Strong Momentum",
-      description: "The 2nd read value is below / above the value 1, yet the last 3 readings are nicely in a row up/down",
-      score: 4.5,
-      buyPattern: "Block 2 dips, but blocks 3 & 4 trend strongly upward",
-      sellPattern: "Block 2 rises, but blocks 3 & 4 trend strongly downward",
-      buyCandleData: [
-        { position: 1, open: 100, close: 105, high: 106, low: 99 },
-        { position: 2, open: 105, close: 103, high: 107, low: 102 },
-        { position: 3, open: 103, close: 110, high: 111, low: 102 },
-        { position: 4, open: 110, close: 118, high: 119, low: 109 }
-      ],
-      sellCandleData: [
-        { position: 1, open: 118, close: 113, high: 119, low: 112 },
-        { position: 2, open: 113, close: 115, high: 116, low: 112 },
-        { position: 3, open: 115, close: 108, high: 116, low: 107 },
-        { position: 4, open: 108, close: 100, high: 109, low: 99 }
-      ]
-    },
-    {
-      type: 3,
-      name: "TYPE 3 - Steady Build-up",
-      description: "First 3 values in a row nicely, yet the last one stays the same as the value 3",
-      score: 4.5,
-      buyPattern: "Strong upward trend in first 3 blocks, block 4 consolidates",
-      sellPattern: "Strong downward trend in first 3 blocks, block 4 consolidates",
-      buyCandleData: [
-        { position: 1, open: 100, close: 105, high: 106, low: 99 },
-        { position: 2, open: 105, close: 110, high: 111, low: 104 },
-        { position: 3, open: 110, close: 115, high: 116, low: 109 },
-        { position: 4, open: 115, close: 115, high: 117, low: 113 }
-      ],
-      sellCandleData: [
-        { position: 1, open: 115, close: 110, high: 116, low: 109 },
-        { position: 2, open: 110, close: 105, high: 111, low: 104 },
-        { position: 3, open: 105, close: 100, high: 106, low: 99 },
-        { position: 4, open: 100, close: 100, high: 102, low: 98 }
-      ]
-    },
-    {
-      type: 4,
-      name: "TYPE 4 - Progressive Strength",
-      description: "Value 2 => Value 1; Value 3 => Value 2; Value 4 => Value 3",
-      score: 4.5,
-      buyPattern: "Each block equal to or higher than previous",
-      sellPattern: "Each block equal to or lower than previous",
-      buyCandleData: [
-        { position: 1, open: 100, close: 105, high: 106, low: 99 },
-        { position: 2, open: 105, close: 105, high: 107, low: 104 },
-        { position: 3, open: 105, close: 110, high: 111, low: 104 },
-        { position: 4, open: 110, close: 115, high: 116, low: 109 }
-      ],
-      sellCandleData: [
-        { position: 1, open: 115, close: 110, high: 116, low: 109 },
-        { position: 2, open: 110, close: 110, high: 111, low: 108 },
-        { position: 3, open: 110, close: 105, high: 111, low: 104 },
-        { position: 4, open: 105, close: 100, high: 106, low: 99 }
-      ]
-    },
-    {
-      type: 5,
-      name: "TYPE 5 - Multi-Equal Steps",
-      description: "Value 2 => Value 1; Value 3 => Value 2 & => Value 1; Value 4 => Value 3",
-      score: 4.5,
-      buyPattern: "Progressive strength with multiple equal levels",
-      sellPattern: "Progressive weakness with multiple equal levels",
-      buyCandleData: [
-        { position: 1, open: 100, close: 105, high: 106, low: 99 },
-        { position: 2, open: 105, close: 105, high: 107, low: 104 },
-        { position: 3, open: 105, close: 105, high: 108, low: 104 },
-        { position: 4, open: 105, close: 112, high: 113, low: 104 }
-      ],
-      sellCandleData: [
-        { position: 1, open: 112, close: 107, high: 113, low: 106 },
-        { position: 2, open: 107, close: 107, high: 108, low: 105 },
-        { position: 3, open: 107, close: 107, high: 108, low: 105 },
-        { position: 4, open: 107, close: 100, high: 108, low: 99 }
-      ]
-    },
-    {
-      type: 6,
-      name: "TYPE 6 - Late Consolidation",
-      description: "First 3 values in a row nicely, yet the last one drops below the value 3 yet stays equal or above value 2",
-      score: 4.0,
-      buyPattern: "Strong start, slight pullback but holds key support",
-      sellPattern: "Strong start, slight bounce but holds key resistance",
-      buyCandleData: [
-        { position: 1, open: 100, close: 105, high: 106, low: 99 },
-        { position: 2, open: 105, close: 110, high: 111, low: 104 },
-        { position: 3, open: 110, close: 115, high: 116, low: 109 },
-        { position: 4, open: 115, close: 112, high: 116, low: 110 }
-      ],
-      sellCandleData: [
-        { position: 1, open: 115, close: 110, high: 116, low: 109 },
-        { position: 2, open: 110, close: 105, high: 111, low: 104 },
-        { position: 3, open: 105, close: 100, high: 106, low: 99 },
-        { position: 4, open: 100, close: 103, high: 105, low: 99 }
-      ]
-    },
-    {
-      type: 7,
-      name: "TYPE 7 - Moderate Pullback",
-      description: "First 3 values in a row nicely, yet the last one drops below the value 2 yet stays equal or above value 1",
-      score: 3.5,
-      buyPattern: "Strong momentum followed by deeper pullback",
-      sellPattern: "Strong momentum followed by deeper bounce",
-      buyCandleData: [
-        { position: 1, open: 100, close: 105, high: 106, low: 99 },
-        { position: 2, open: 105, close: 110, high: 111, low: 104 },
-        { position: 3, open: 110, close: 115, high: 116, low: 109 },
-        { position: 4, open: 115, close: 108, high: 116, low: 106 }
-      ],
-      sellCandleData: [
-        { position: 1, open: 115, close: 110, high: 116, low: 109 },
-        { position: 2, open: 110, close: 105, high: 111, low: 104 },
-        { position: 3, open: 105, close: 100, high: 106, low: 99 },
-        { position: 4, open: 100, close: 107, high: 109, low: 99 }
-      ]
-    },
-    {
-      type: 8,
-      name: "TYPE 8 - No Clear Direction",
-      description: "No clear pattern",
-      score: 0,
-      buyPattern: "Random, choppy movement",
-      sellPattern: "Random, choppy movement",
-      buyCandleData: [
-        { position: 1, open: 100, close: 105, high: 106, low: 99 },
-        { position: 2, open: 105, close: 103, high: 107, low: 101 },
-        { position: 3, open: 103, close: 107, high: 108, low: 102 },
-        { position: 4, open: 107, close: 104, high: 109, low: 103 }
-      ],
-      sellCandleData: [
-        { position: 1, open: 104, close: 107, high: 109, low: 103 },
-        { position: 2, open: 107, close: 105, high: 108, low: 104 },
-        { position: 3, open: 105, close: 108, high: 109, low: 104 },
-        { position: 4, open: 108, close: 106, high: 110, low: 105 }
-      ]
-    },
-    {
-      type: 9,
-      name: "TYPE 9 - All Other Combinations",
-      description: "This and any other combination",
-      score: 0,
-      buyPattern: "Non-qualifying pattern",
-      sellPattern: "Non-qualifying pattern",
-      buyCandleData: [
-        { position: 1, open: 100, close: 108, high: 109, low: 99 },
-        { position: 2, open: 108, close: 102, high: 110, low: 101 },
-        { position: 3, open: 102, close: 105, high: 107, low: 101 },
-        { position: 4, open: 105, close: 103, high: 106, low: 102 }
-      ],
-      sellCandleData: [
-        { position: 1, open: 103, close: 95, high: 104, low: 94 },
-        { position: 2, open: 95, close: 101, high: 102, low: 94 },
-        { position: 3, open: 101, close: 98, high: 102, low: 97 },
-        { position: 4, open: 98, close: 100, high: 101, low: 97 }
-      ]
+  useEffect(() => {
+    const priceSize = Math.floor((priceStorageMinutes * 60) / interval) + 1;
+    const ixpSize = Math.floor((ixpStorageMinutes * 60) / interval) + 1;
+    setPriceBufferSize(priceSize);
+    setIxpBufferSize(ixpSize);
+    
+    const blocks = Array(ixpSize).fill(0).map((_, i) => ({
+      index: i + 1,
+      comparison: ixp15m > ixp1h ? 1 : -1
+    }));
+    setIxpBlocks(blocks);
+  }, [interval, priceStorageMinutes, ixpStorageMinutes, ixp15m, ixp1h]);
+
+  const calculatePriceChangeScore = () => {
+    const pipsMoved = Math.abs((endPrice - startPrice) * 10000);
+    const percentage = (pipsMoved / triggerPips) * 100;
+    if (percentage >= 95) return 5;
+    if (percentage >= 85) return 4;
+    if (percentage >= 75) return 3;
+    return 0;
+  };
+
+  const calculateIXPScore = () => {
+    const sum = ixpBlocks.reduce((acc, block) => acc + block.comparison, 0);
+    const targetSum = tradeDirection === 'buy' ? ixpBufferSize : -ixpBufferSize;
+    
+    if (tradeDirection === 'buy') {
+      if (ixp1h >= 0 && ixp1h <= ixpMaximum && sum === targetSum) return 5.0;
+    } else {
+      if (ixp1h <= 0 && ixp1h >= ixpMinimum && sum === targetSum) return 5.0;
     }
-  ];
-
-  const selectedCandle = candleTypes.find(c => c.type === selectedType);
-  const candleData = tradeDirection === 'buy' ? selectedCandle.buyCandleData : selectedCandle.sellCandleData;
-
-  // Calculate time blocks based on current time
-  const getTimeBlocks = () => {
-    const [hours, minutes, seconds] = currentTime.split(':').map(Number);
-    const totalSeconds = hours * 3600 + minutes * 60 + seconds;
-    
-    const block4End = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-    const block4Start = `${Math.floor((totalSeconds - 15) / 3600).toString().padStart(2, '0')}:${Math.floor(((totalSeconds - 15) % 3600) / 60).toString().padStart(2, '0')}:${((totalSeconds - 15) % 60).toString().padStart(2, '0')}`;
-    const block3Start = `${Math.floor((totalSeconds - 30) / 3600).toString().padStart(2, '0')}:${Math.floor(((totalSeconds - 30) % 3600) / 60).toString().padStart(2, '0')}:${((totalSeconds - 30) % 60).toString().padStart(2, '0')}`;
-    const block2Start = `${Math.floor((totalSeconds - 45) / 3600).toString().padStart(2, '0')}:${Math.floor(((totalSeconds - 45) % 3600) / 60).toString().padStart(2, '0')}:${((totalSeconds - 45) % 60).toString().padStart(2, '0')}`;
-    const block1Start = `${Math.floor((totalSeconds - 60) / 3600).toString().padStart(2, '0')}:${Math.floor(((totalSeconds - 60) % 3600) / 60).toString().padStart(2, '0')}:${((totalSeconds - 60) % 60).toString().padStart(2, '0')}`;
-    
-    return [
-      `${block1Start} - ${block2Start.split(':')[2] === '00' ? block2Start.slice(0, -3) + ':00' : block2Start}`,
-      `${block2Start} - ${block3Start.split(':')[2] === '00' ? block3Start.slice(0, -3) + ':00' : block3Start}`,
-      `${block3Start} - ${block4Start.split(':')[2] === '00' ? block4Start.slice(0, -3) + ':00' : block4Start}`,
-      `${block4Start} - ${block4End}`
-    ];
+    return 0.5;
   };
 
-  const timeBlocks = getTimeBlocks();
-
-  // Draw a single candle
-  const drawCandle = (candle, index, maxPrice, minPrice, color) => {
-    const chartHeight = 200;
-    const priceRange = maxPrice - minPrice;
-    const candleWidth = 40;
-    const spacing = 60;
-    const xPos = index * spacing + 40;
+  const calculateCandleQualityScore = () => {
+    const c1 = block1Close, c2 = block2Close, c3 = block3Close, c4 = block4Close;
     
-    const yHigh = ((maxPrice - candle.high) / priceRange) * chartHeight + 20;
-    const yLow = ((maxPrice - candle.low) / priceRange) * chartHeight + 20;
-    const yOpen = ((maxPrice - candle.open) / priceRange) * chartHeight + 20;
-    const yClose = ((maxPrice - candle.close) / priceRange) * chartHeight + 20;
-    
-    const bodyTop = Math.min(yOpen, yClose);
-    const bodyHeight = Math.abs(yClose - yOpen) || 2;
-    const isBullish = candle.close >= candle.open;
-    
-    return (
-      <g key={index}>
-        {/* Wick */}
-        <line
-          x1={xPos + candleWidth / 2}
-          y1={yHigh}
-          x2={xPos + candleWidth / 2}
-          y2={yLow}
-          stroke={color}
-          strokeWidth="2"
-        />
-        {/* Body */}
-        <rect
-          x={xPos}
-          y={bodyTop}
-          width={candleWidth}
-          height={bodyHeight}
-          fill={isBullish ? color : 'white'}
-          stroke={color}
-          strokeWidth="2"
-        />
-        {/* Position label */}
-        <text
-          x={xPos + candleWidth / 2}
-          y={chartHeight + 50}
-          textAnchor="middle"
-          fontSize="11"
-          fill="#64748b"
-          fontWeight="600"
-        >
-          Block {candle.position}
-        </text>
-        {/* Close price label */}
-        <text
-          x={xPos + candleWidth / 2}
-          y={yClose - 5}
-          textAnchor="middle"
-          fontSize="10"
-          fill={color}
-          fontWeight="bold"
-        >
-          {candle.close.toFixed(0)}
-        </text>
-      </g>
-    );
+    if (tradeDirection === 'buy') {
+      if (c2 > c1 && c3 > c2 && c4 > c3) return { score: 5.0, type: 'TYPE 1: Perfect' };
+      if (c2 <= c1 && c3 > c2 && c4 > c3) return { score: 4.5, type: 'TYPE 2: Strong' };
+      if (c2 > c1 && c3 > c2 && c4 >= c3) return { score: 4.5, type: 'TYPE 3: Steady' };
+      if (c2 >= c1 && c3 >= c2 && c4 >= c3) return { score: 4.5, type: 'TYPE 4: Progressive' };
+      if (c2 >= c1 && c3 >= c1 && c4 > c3) return { score: 4.5, type: 'TYPE 5: Multi-Equal' };
+      if (c2 > c1 && c3 > c2 && c4 < c3 && c4 >= c2) return { score: 4.0, type: 'TYPE 6: Late Consol' };
+      if (c2 > c1 && c3 > c2 && c4 < c2 && c4 >= c1) return { score: 3.5, type: 'TYPE 7: Mod Pullback' };
+      return { score: 0, type: 'TYPE 8/9: No Pattern' };
+    } else {
+      if (c2 < c1 && c3 < c2 && c4 < c3) return { score: 5.0, type: 'TYPE 1: Perfect' };
+      if (c2 >= c1 && c3 < c2 && c4 < c3) return { score: 4.5, type: 'TYPE 2: Strong' };
+      if (c2 < c1 && c3 < c2 && c4 <= c3) return { score: 4.5, type: 'TYPE 3: Steady' };
+      if (c2 <= c1 && c3 <= c2 && c4 <= c3) return { score: 4.5, type: 'TYPE 4: Progressive' };
+      if (c2 <= c1 && c3 <= c1 && c4 < c3) return { score: 4.5, type: 'TYPE 5: Multi-Equal' };
+      if (c2 < c1 && c3 < c2 && c4 > c3 && c4 <= c2) return { score: 4.0, type: 'TYPE 6: Late Consol' };
+      if (c2 < c1 && c3 < c2 && c4 > c2 && c4 <= c1) return { score: 3.5, type: 'TYPE 7: Mod Pullback' };
+      return { score: 0, type: 'TYPE 8/9: No Pattern' };
+    }
   };
 
-  const maxPrice = Math.max(...candleData.map(c => c.high)) + 2;
-  const minPrice = Math.min(...candleData.map(c => c.low)) - 2;
+  const calculateFinalScore = () => {
+    let totalWeighted = 0, totalWeight = 0;
+    
+    const priceScore = calculatePriceChangeScore();
+    const ixpScore = calculateIXPScore();
+    const cqResult = calculateCandleQualityScore();
+    
+    if (enablePriceChange) {
+      totalWeighted += priceScore * weightPriceChange;
+      totalWeight += weightPriceChange;
+    }
+    if (enableIXP) {
+      totalWeighted += ixpScore * weightIXP;
+      totalWeight += weightIXP;
+    }
+    if (enableCandleQuality) {
+      totalWeighted += cqResult.score * weightCandleQuality;
+      totalWeight += weightCandleQuality;
+    }
+    
+    const finalScore = totalWeight > 0 ? totalWeighted / totalWeight : 0;
+    
+    return {
+      priceScore, ixpScore,
+      candleQualityScore: cqResult.score,
+      candleQualityType: cqResult.type,
+      finalScore,
+      tradeDecision: finalScore >= minTradeScore
+    };
+  };
+
+  const results = calculateFinalScore();
+  const pipsMoved = Math.abs((endPrice - startPrice) * 10000);
+
+  const exportToCSV = () => {
+    let csv = 'Category,Parameter,Value\n';
+    csv += `Settings,Interval (sec),${interval}\n`;
+    csv += `Settings,Price Storage (min),${priceStorageMinutes}\n`;
+    csv += `Settings,IXP Storage (min),${ixpStorageMinutes}\n`;
+    csv += `Settings,Price Buffer Size,${priceBufferSize}\n`;
+    csv += `Settings,IXP Buffer Size,${ixpBufferSize}\n`;
+    csv += `Weights,Price Change Weight,${weightPriceChange}\n`;
+    csv += `Weights,IXP Weight,${weightIXP}\n`;
+    csv += `Weights,Candle Quality Weight,${weightCandleQuality}\n`;
+    csv += `Results,Direction,${tradeDirection.toUpperCase()}\n`;
+    csv += `Results,Price Score,${results.priceScore}\n`;
+    csv += `Results,IXP Score,${results.ixpScore}\n`;
+    csv += `Results,CQ Score,${results.candleQualityScore}\n`;
+    csv += `Results,Final Score,${results.finalScore.toFixed(2)}\n`;
+    csv += `Results,Decision,${results.tradeDecision ? 'ENTER' : 'NO TRADE'}\n`;
+    
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `scoring_${Date.now()}.csv`;
+    a.click();
+  };
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-6 bg-gradient-to-br from-slate-50 to-blue-50">
-      {/* Header */}
-      <div className="mb-8 text-center">
-        <h1 className="text-4xl font-bold text-slate-800 mb-3">Candle Quality Scoring - Rolling Principle</h1>
-        <p className="text-lg text-slate-600 mb-3">Continuously analyzing the last 60 seconds for sustained momentum</p>
-        <div className="inline-block bg-blue-100 text-blue-800 px-6 py-3 rounded-lg font-semibold">
-          <RotateCw className="inline mr-2" size={20} />
-          📊 Rolling Analysis: Last 60 Seconds → Four 15-Second Blocks
-        </div>
+    <div className="w-full max-w-7xl mx-auto p-6 bg-gradient-to-br from-slate-50 to-blue-50 min-h-screen">
+      <div className="mb-6">
+        <h1 className="text-4xl font-bold text-slate-800 mb-2">KiliVelocity Scoring Simulator</h1>
+        <p className="text-slate-600">Interactive calculator with configurable intervals</p>
       </div>
 
-      {/* Rolling Principle Explanation */}
-      <div className="bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-xl p-6 mb-8 shadow-lg">
-        <div className="flex items-start gap-4">
-          <Clock size={40} className="flex-shrink-0" />
-          <div>
-            <h2 className="text-2xl font-bold mb-3">The Rolling Principle</h2>
-            <p className="text-lg mb-3">
-              We ALWAYS analyze the <strong>last 60 seconds</strong> split into 4 blocks, updating every 15 seconds.
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-              <div className="bg-white/20 backdrop-blur-sm p-4 rounded-lg">
-                <div className="font-bold mb-2">M1 Approach</div>
-                <div className="text-sm">Analyzing the current forming M1 candle - enter based on real-time momentum</div>
-              </div>
-              <div className="bg-white/20 backdrop-blur-sm p-4 rounded-lg">
-                <div className="font-bold mb-2">M2 Approach</div>
-                <div className="text-sm">Check quality of the last minute within M2 - ensure momentum is still strong</div>
-              </div>
-              <div className="bg-white/20 backdrop-blur-sm p-4 rounded-lg">
-                <div className="font-bold mb-2">M5 Approach</div>
-                <div className="text-sm">Verify the most recent minute in M5 - confirm momentum hasn't faded</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Timeframe Selector */}
-      <div className="bg-white rounded-xl p-6 shadow-lg mb-6">
-        <h3 className="text-xl font-bold text-slate-800 mb-4 text-center">Select Trading Approach</h3>
-        <div className="flex justify-center gap-4">
-          {['M1', 'M2', 'M5'].map(tf => (
-            <button
-              key={tf}
-              onClick={() => setTimeframeApproach(tf)}
-              className={`px-6 py-3 rounded-lg font-bold transition-all ${
-                timeframeApproach === tf
-                  ? 'bg-indigo-500 text-white shadow-lg scale-105'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {tf} Approach
-            </button>
-          ))}
-        </div>
-        <div className="mt-4 text-center text-slate-600">
-          <strong>Current Selection:</strong> {timeframeApproach} Approach
-          <div className="text-sm mt-2">
-            {timeframeApproach === 'M1' && '✓ Analyzing the current forming M1 candle'}
-            {timeframeApproach === 'M2' && '✓ Checking quality of the last minute within M2 period'}
-            {timeframeApproach === 'M5' && '✓ Verifying momentum of the last minute within M5 candle'}
-          </div>
-        </div>
-      </div>
-
-      {/* Current Time Display */}
-      <div className="bg-slate-100 rounded-xl p-4 mb-6 text-center">
-        <div className="flex items-center justify-center gap-3 mb-3">
-          <Clock className="text-slate-600" size={24} />
-          <span className="text-lg font-semibold text-slate-700">Current Time: {currentTime}</span>
-        </div>
-        <div className="text-sm text-slate-600 mb-3">Analyzing these 4 blocks (rolling window):</div>
-        <div className="grid grid-cols-4 gap-2">
-          {timeBlocks.map((block, idx) => (
-            <div key={idx} className="bg-white p-2 rounded font-mono text-xs text-slate-700 border-2 border-indigo-200">
-              {block}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Trade Direction Toggle */}
-      <div className="flex justify-center gap-4 mb-6">
-        <button
-          onClick={() => setTradeDirection('buy')}
-          className={`flex items-center gap-2 px-6 py-3 rounded-lg font-semibold transition-all ${
-            tradeDirection === 'buy'
-              ? 'bg-green-500 text-white shadow-lg scale-105'
-              : 'bg-white text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <TrendingUp size={20} />
-          BUY Pattern
-        </button>
-        <button
-          onClick={() => setTradeDirection('sell')}
-          className={`flex items-center gap-2 px-6 py-3 rounded-lg font-semibold transition-all ${
-            tradeDirection === 'sell'
-              ? 'bg-red-500 text-white shadow-lg scale-105'
-              : 'bg-white text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <TrendingDown size={20} />
-          SELL Pattern
-        </button>
-      </div>
-
-      {/* Type Selection Grid */}
-      <div className="grid grid-cols-3 md:grid-cols-5 gap-3 mb-8">
-        {candleTypes.map((type) => (
+      <div className="flex gap-2 mb-6 overflow-x-auto">
+        {['settings', 'priceChange', 'ixp', 'candleQuality', 'results'].map(tab => (
           <button
-            key={type.type}
-            onClick={() => setSelectedType(type.type)}
-            className={`p-4 rounded-lg border-2 transition-all ${
-              selectedType === type.type
-                ? 'bg-blue-500 border-blue-600 text-white shadow-lg scale-105'
-                : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={`px-6 py-3 rounded-lg font-semibold whitespace-nowrap ${
+              activeTab === tab ? 'bg-blue-500 text-white' : 'bg-white text-slate-600'
             }`}
           >
-            <div className="font-bold text-lg mb-1">TYPE {type.type}</div>
-            <div className="text-sm opacity-90">Score: {type.score}</div>
+            {tab.charAt(0).toUpperCase() + tab.slice(1).replace(/([A-Z])/g, ' $1')}
           </button>
         ))}
       </div>
 
-      {/* Selected Type Details */}
-      <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
-        <div className="flex items-start gap-4 mb-4">
-          <Activity className={`${selectedCandle.score >= 4 ? 'text-green-500' : selectedCandle.score > 0 ? 'text-orange-500' : 'text-red-500'} flex-shrink-0`} size={32} />
-          <div className="flex-1">
-            <h2 className="text-2xl font-bold text-slate-800 mb-2">{selectedCandle.name}</h2>
-            <p className="text-slate-600 mb-3">{selectedCandle.description}</p>
-            <div className="flex items-center gap-4">
-              <div className={`px-4 py-2 rounded-lg font-bold text-xl ${
-                selectedCandle.score >= 4 ? 'bg-green-100 text-green-700' :
-                selectedCandle.score > 0 ? 'bg-orange-100 text-orange-700' :
-                'bg-red-100 text-red-700'
-              }`}>
-                Score: {selectedCandle.score}
+      {activeTab === 'settings' && (
+        <div className="space-y-6">
+          <div className="bg-white rounded-xl p-6 shadow-lg">
+            <h2 className="text-2xl font-bold mb-4">⚙️ Interval & Storage</h2>
+            <div className="grid grid-cols-3 gap-4 mb-4">
+              <div>
+                <label className="block text-sm font-semibold mb-2">Interval (sec)</label>
+                <select value={interval} onChange={(e) => setInterval(Number(e.target.value))} className="w-full px-4 py-2 border rounded-lg">
+                  <option value={5}>5</option>
+                  <option value={15}>15</option>
+                  <option value={30}>30</option>
+                  <option value={60}>60</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-2">Price Storage (min)</label>
+                <input type="number" value={priceStorageMinutes} onChange={(e) => setPriceStorageMinutes(Number(e.target.value))} min={1} max={10} className="w-full px-4 py-2 border rounded-lg" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-2">IXP Storage (min)</label>
+                <input type="number" value={ixpStorageMinutes} onChange={(e) => setIxpStorageMinutes(Number(e.target.value))} min={1} max={10} className="w-full px-4 py-2 border rounded-lg" />
+              </div>
+            </div>
+            <div className="bg-blue-50 p-4 rounded-lg">
+              <div className="font-bold mb-2">📊 Calculated Sizes:</div>
+              <div className="grid grid-cols-3 gap-4 text-sm">
+                <div>Price Buffer: <strong>{priceBufferSize}</strong></div>
+                <div>IXP Buffer: <strong>{ixpBufferSize}</strong></div>
+                <div>CQ Blocks: <strong>4</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl p-6 shadow-lg">
+            <h2 className="text-2xl font-bold mb-4">⚖️ Weights & Thresholds</h2>
+            <div className="space-y-4">
+              <div className="border p-4 rounded-lg">
+                <div className="flex justify-between mb-2">
+                  <h3 className="font-bold">1. Price Change</h3>
+                  <input type="checkbox" checked={enablePriceChange} onChange={(e) => setEnablePriceChange(e.target.checked)} className="w-5 h-5" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-sm">Weight</label>
+                    <input type="number" value={weightPriceChange} onChange={(e) => setWeightPriceChange(Number(e.target.value))} step={0.1} className="w-full px-3 py-2 border rounded" />
+                  </div>
+                  <div>
+                    <label className="text-sm">Trigger Pips</label>
+                    <input type="number" value={triggerPips} onChange={(e) => setTriggerPips(Number(e.target.value))} className="w-full px-3 py-2 border rounded" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border p-4 rounded-lg">
+                <div className="flex justify-between mb-2">
+                  <h3 className="font-bold">2. IX Power</h3>
+                  <input type="checkbox" checked={enableIXP} onChange={(e) => setEnableIXP(e.target.checked)} className="w-5 h-5" />
+                </div>
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-sm">Weight</label>
+                    <input type="number" value={weightIXP} onChange={(e) => setWeightIXP(Number(e.target.value))} step={0.1} className="w-full px-3 py-2 border rounded" />
+                  </div>
+                  <div>
+                    <label className="text-sm">Min IXP</label>
+                    <input type="number" value={ixpMinimum} onChange={(e) => setIxpMinimum(Number(e.target.value))} className="w-full px-3 py-2 border rounded" />
+                  </div>
+                  <div>
+                    <label className="text-sm">Max IXP</label>
+                    <input type="number" value={ixpMaximum} onChange={(e) => setIxpMaximum(Number(e.target.value))} className="w-full px-3 py-2 border rounded" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border p-4 rounded-lg">
+                <div className="flex justify-between mb-2">
+                  <h3 className="font-bold">3. Candle Quality</h3>
+                  <input type="checkbox" checked={enableCandleQuality} onChange={(e) => setEnableCandleQuality(e.target.checked)} className="w-5 h-5" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-sm">Weight</label>
+                    <input type="number" value={weightCandleQuality} onChange={(e) => setWeightCandleQuality(Number(e.target.value))} step={0.1} className="w-full px-3 py-2 border rounded" />
+                  </div>
+                  <div>
+                    <label className="text-sm">Min Score</label>
+                    <input type="number" value={minCandleQualityScore} onChange={(e) => setMinCandleQualityScore(Number(e.target.value))} step={0.5} className="w-full px-3 py-2 border rounded" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-indigo-50 border-2 border-indigo-300 p-4 rounded-lg">
+                <label className="block font-bold mb-2">🎯 Min Trade Score</label>
+                <input type="number" value={minTradeScore} onChange={(e) => setMinTradeScore(Number(e.target.value))} step={0.1} className="w-full px-4 py-3 border-2 rounded-lg text-xl font-bold" />
               </div>
             </div>
           </div>
         </div>
+      )}
 
-        <div className={`p-4 rounded-lg ${tradeDirection === 'buy' ? 'bg-green-50' : 'bg-red-50'}`}>
-          <div className="font-semibold text-slate-700 mb-2">
-            {tradeDirection === 'buy' ? 'Buy' : 'Sell'} Pattern Recognition:
+      {activeTab === 'priceChange' && (
+        <div className="bg-white rounded-xl p-6 shadow-lg">
+          <h2 className="text-2xl font-bold mb-4">📈 Price Change</h2>
+          <div className="grid grid-cols-2 gap-6 mb-6">
+            <div>
+              <label className="block mb-2 font-semibold">Start Price</label>
+              <input type="number" value={startPrice} onChange={(e) => setStartPrice(Number(e.target.value))} step={0.00001} className="w-full px-4 py-2 border rounded-lg" />
+            </div>
+            <div>
+              <label className="block mb-2 font-semibold">End Price</label>
+              <input type="number" value={endPrice} onChange={(e) => setEndPrice(Number(e.target.value))} step={0.00001} className="w-full px-4 py-2 border rounded-lg" />
+            </div>
           </div>
-          <div className="text-slate-600">
-            {tradeDirection === 'buy' ? selectedCandle.buyPattern : selectedCandle.sellPattern}
+          <div className="bg-slate-50 p-6 rounded-lg mb-6">
+            <div className="font-mono">Movement: {pipsMoved.toFixed(1)} pips / {triggerPips} pips = {((pipsMoved/triggerPips)*100).toFixed(1)}%</div>
+          </div>
+          <div className={`p-6 rounded-lg ${results.priceScore >= 4 ? 'bg-green-100' : results.priceScore >= 3 ? 'bg-yellow-100' : 'bg-red-100'}`}>
+            <div className="text-4xl font-bold">{results.priceScore} / 5.0</div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Candle Chart Visualization */}
-      <div className="bg-white rounded-xl shadow-lg p-6">
-        <h3 className="text-xl font-bold text-slate-800 mb-2 text-center">
-          15-Second Block Pattern - {tradeDirection === 'buy' ? 'Bullish' : 'Bearish'} Setup
-        </h3>
-        <p className="text-sm text-slate-600 mb-4 text-center">
-          Rolling window: Last 60 seconds analyzed continuously
-        </p>
-        
-        <div className="flex justify-center">
-          <svg width="320" height="280" className="border border-slate-200 rounded-lg bg-slate-50">
-            {candleData.map((candle, index) => 
-              drawCandle(candle, index, maxPrice, minPrice, tradeDirection === 'buy' ? '#10b981' : '#ef4444')
-            )}
+      {activeTab === 'ixp' && (
+        <div className="bg-white rounded-xl p-6 shadow-lg">
+          <h2 className="text-2xl font-bold mb-4">⚡ IX Power</h2>
+          <div className="grid grid-cols-2 gap-6 mb-6">
+            <div>
+              <label className="block mb-2 font-semibold">15m IXP</label>
+              <input type="number" value={ixp15m} onChange={(e) => setIxp15m(Number(e.target.value))} className="w-full px-4 py-2 border rounded-lg" />
+            </div>
+            <div>
+              <label className="block mb-2 font-semibold">1h IXP</label>
+              <input type="number" value={ixp1h} onChange={(e) => setIxp1h(Number(e.target.value))} className="w-full px-4 py-2 border rounded-lg" />
+            </div>
+          </div>
+          <div className="bg-blue-50 p-4 rounded-lg mb-6">
+            <h3 className="font-bold mb-3">Blocks ({ixpBufferSize} total)</h3>
+            <div className="grid grid-cols-10 gap-1">
+              {ixpBlocks.slice(0, 40).map((block, idx) => (
+                <div key={idx} className={`text-center py-2 rounded text-xs font-bold ${block.comparison === 1 ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
+                  {block.comparison > 0 ? '+1' : '-1'}
+                </div>
+              ))}
+            </div>
+            <div className="mt-3">Sum: <strong>{ixpBlocks.reduce((acc, b) => acc + b.comparison, 0)}</strong> / Target: <strong>{tradeDirection === 'buy' ? ixpBufferSize : -ixpBufferSize}</strong></div>
+          </div>
+          <div className={`p-6 rounded-lg ${results.ixpScore === 5 ? 'bg-green-100' : 'bg-orange-100'}`}>
+            <div className="text-4xl font-bold">{results.ixpScore.toFixed(1)} / 5.0</div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'candleQuality' && (
+        <div className="bg-white rounded-xl p-6 shadow-lg">
+          <h2 className="text-2xl font-bold mb-4">🕯️ Candle Quality</h2>
+          <div className="mb-6">
+            <label className="block mb-2 font-semibold">Direction</label>
+            <div className="flex gap-4">
+              <button onClick={() => setTradeDirection('buy')} className={`px-6 py-3 rounded-lg font-semibold ${tradeDirection === 'buy' ? 'bg-green-500 text-white' : 'bg-slate-200'}`}>BUY</button>
+              <button onClick={() => setTradeDirection('sell')} className={`px-6 py-3 rounded-lg font-semibold ${tradeDirection === 'sell' ? 'bg-red-500 text-white' : 'bg-slate-200'}`}>SELL</button>
+            </div>
+          </div>
+          <div className="grid grid-cols-4 gap-4 mb-6">
+            {[
+              { label: 'Block 1', value: block1Close, setter: setBlock1Close },
+              { label: 'Block 2', value: block2Close, setter: setBlock2Close },
+              { label: 'Block 3', value: block3Close, setter: setBlock3Close },
+              { label: 'Block 4', value: block4Close, setter: setBlock4Close }
+            ].map((block, idx) => (
+              <div key={idx}>
+                <label className="block mb-2 font-semibold">{block.label}</label>
+                <input type="number" value={block.value} onChange={(e) => block.setter(Number(e.target.value))} step={0.00001} className="w-full px-4 py-2 border rounded-lg" />
+              </div>
+            ))}
+          </div>
+          <div className="bg-slate-50 p-6 rounded-lg mb-6">
+            <div className="font-bold mb-2">Pattern Detected:</div>
+            <div className="text-lg">{results.candleQualityType}</div>
+          </div>
+          <div className={`p-6 rounded-lg ${results.candleQualityScore >= 4 ? 'bg-green-100' : results.candleQualityScore >= 3 ? 'bg-yellow-100' : 'bg-red-100'}`}>
+            <div className="text-4xl font-bold">{results.candleQualityScore.toFixed(1)} / 5.0</div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'results' && (
+        <div className="space-y-6">
+          <div className="bg-white rounded-xl p-6 shadow-lg">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">📊 Final Results</h2>
+              <button onClick={exportToCSV} className="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+                <Download size={18} />
+                Export CSV
+              </button>
+            </div>
             
-            {/* Legend */}
-            <text x="160" y="270" textAnchor="middle" fontSize="11" fill="#64748b" fontWeight="600">
-              ← Oldest Block | Newest Block (Current) →
-            </text>
-          </svg>
-        </div>
-
-        <div className="mt-4 grid grid-cols-4 gap-2 text-center">
-          {candleData.map((candle, idx) => (
-            <div key={idx} className={`p-2 rounded ${idx === 3 ? 'bg-indigo-100 border-2 border-indigo-400' : 'bg-slate-50'}`}>
-              <div className="text-xs font-semibold text-slate-600">
-                Block {candle.position} {idx === 3 ? '(Live)' : ''}
+            <div className="grid grid-cols-3 gap-6 mb-6">
+              <div className="bg-slate-50 p-4 rounded-lg">
+                <div className="text-sm text-slate-600 mb-1">Price Change</div>
+                <div className="text-3xl font-bold">{results.priceScore}</div>
+                <div className="text-xs text-slate-500">Weight: {weightPriceChange}</div>
               </div>
-              <div className="text-xs text-slate-500 mt-1">
-                {timeBlocks[idx]}
+              <div className="bg-slate-50 p-4 rounded-lg">
+                <div className="text-sm text-slate-600 mb-1">IX Power</div>
+                <div className="text-3xl font-bold">{results.ixpScore.toFixed(1)}</div>
+                <div className="text-xs text-slate-500">Weight: {weightIXP}</div>
               </div>
-              <div className="text-xs text-slate-500">
-                C: {candle.close}
+              <div className="bg-slate-50 p-4 rounded-lg">
+                <div className="text-sm text-slate-600 mb-1">Candle Quality</div>
+                <div className="text-3xl font-bold">{results.candleQualityScore.toFixed(1)}</div>
+                <div className="text-xs text-slate-500">Weight: {weightCandleQuality}</div>
               </div>
             </div>
-          ))}
-        </div>
-      </div>
 
-      {/* Key Benefits */}
-      <div className="mt-6 bg-green-50 border-2 border-green-200 rounded-xl p-6">
-        <div className="flex items-start gap-3">
-          <AlertCircle className="text-green-600 flex-shrink-0 mt-1" size={24} />
-          <div>
-            <h3 className="font-bold text-green-900 mb-3 text-lg">Why Rolling Analysis is Powerful:</h3>
-            <ul className="space-y-2 text-slate-700">
-              <li className="flex items-start gap-2">
-                <span className="text-green-600 font-bold">✓</span>
-                <span><strong>No Waiting:</strong> Catch momentum while it's happening, not 2 candles later</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-600 font-bold">✓</span>
-                <span><strong>Real-Time Quality Check:</strong> Always know if momentum is strong RIGHT NOW</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-600 font-bold">✓</span>
-                <span><strong>Works on All Timeframes:</strong> M1, M2, M5 - same analysis, different application</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-600 font-bold">✓</span>
-                <span><strong>Prevents Late Entries:</strong> Ensures "the first minute candle is strong"</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-green-600 font-bold">✓</span>
-                <span><strong>Updates Every 15s:</strong> Fresh analysis as new blocks form</span>
-              </li>
-            </ul>
+            <div className={`p-8 rounded-xl ${results.tradeDecision ? 'bg-green-500' : 'bg-red-500'} text-white text-center`}>
+              <div className="text-xl mb-2">FINAL SCORE</div>
+              <div className="text-6xl font-bold mb-4">{results.finalScore.toFixed(2)} / 5.0</div>
+              <div className="text-2xl font-bold">
+                {results.tradeDecision ? '✓ ENTER TRADE' : '✗ NO TRADE'}
+              </div>
+              <div className="text-sm mt-2">
+                {results.tradeDecision ? `Score meets threshold (≥${minTradeScore})` : `Score below threshold (<${minTradeScore})`}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-6">
+            <h3 className="font-bold text-blue-900 mb-3">💡 Calculation Formula:</h3>
+            <div className="font-mono text-sm space-y-1">
+              <div>Weighted Sum = ({results.priceScore} × {weightPriceChange}) + ({results.ixpScore.toFixed(1)} × {weightIXP}) + ({results.candleQualityScore.toFixed(1)} × {weightCandleQuality})</div>
+              <div>Total Weight = {weightPriceChange} + {weightIXP} + {weightCandleQuality} = {(weightPriceChange + weightIXP + weightCandleQuality).toFixed(1)}</div>
+              <div>Final Score = Weighted Sum / Total Weight = {results.finalScore.toFixed(2)}</div>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };
 
-export default CandleQualityScoring;
+export default ScoringSimulator;

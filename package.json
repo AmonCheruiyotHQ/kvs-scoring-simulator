@@ -1,7 +1,7 @@
 {
-  "name": "candle-quality-explainer",
+  "name": "kvs-scoring-simulator",
   "version": "0.1.0",
-  "homepage": "https://amoncheruiyothq.github.io/candle-quality-explainer",
+  "homepage": "https://amoncheruiyothq.github.io/kvs-scoring-simulator",
   "private": true,
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",
