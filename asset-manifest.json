@@ -1,0 +1,13 @@
+{
+  "files": {
+    "main.css": "/kvs-scoring-simulator/static/css/main.a353cb25.css",
+    "main.js": "/kvs-scoring-simulator/static/js/main.54cce9e5.js",
+    "index.html": "/kvs-scoring-simulator/index.html",
+    "main.a353cb25.css.map": "/kvs-scoring-simulator/static/css/main.a353cb25.css.map",
+    "main.54cce9e5.js.map": "/kvs-scoring-simulator/static/js/main.54cce9e5.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.a353cb25.css",
+    "static/js/main.54cce9e5.js"
+  ]
+}
